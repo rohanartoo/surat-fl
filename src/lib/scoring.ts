@@ -8,7 +8,7 @@ import { computePointsBreakdown, type PointsBreakdownLine } from "@/lib/points-b
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SupabaseClient = any
 
-interface RosterEntry {
+export interface RosterEntry {
   id: string
   player_id: number
   slot_type: "starting" | "bench"

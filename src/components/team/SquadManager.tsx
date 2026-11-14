@@ -593,7 +593,7 @@ export function SquadManager({ initialRoster, teamBudget, canEdit, quotaSummary:
 
 /** Pitch-shaped placeholder, matching PitchSlot's footprint so an incomplete
  *  squad doesn't make the rows jump around. */
-function EmptySlot({
+export function EmptySlot({
   id, label, index, isEligible, dimmed, onSelect,
 }: { id: string; label: string; index?: number; isEligible?: boolean; dimmed?: boolean; onSelect?: () => void }) {
   const { setNodeRef, isOver } = useDroppable({ id })

@@ -47,6 +47,9 @@ wipe cost nothing; now it costs the league its season:
   the full loan-transfer log. Auction chosen via `?auction=<id>`; only
   active/completed auctions are listed, and only `status = 'locked'` drops are
   read, so a pending auction's staged drops stay secret.
+- `/corrections` — admin/AM only. Corrects one team's lineup and captain for a
+  gameweek that has already **finalized**, re-scoring it with the live
+  auto-sub/captain rules. Every correction is logged in `gameweek_corrections`.
 
 ## Auth
 - Users log in with a **username + password**. Email is hidden from the UI.
@@ -168,6 +171,17 @@ Season auction order: **initial → post-summer (end-Aug window) → minis → p
   un-double first**.
 - Scoring sync: cron every 4 hours (03/07/11/15/19/23 UTC) + manual trigger by admin/AM. Vercel Hobby caps each cron expression at once per day, so `vercel.json` lists six separate entries hitting the same endpoint; timing is per-hour precision (±59 min), not exact.
 - A gameweek only *finalizes* (auto-subs and captain→VC resolved, lineup lock lifted) once FPL's own `events[].finished` flag flips — which it does after bonus points are confirmed, typically the morning after the last fixture. Until then the cron rebuilds `gameweek_points` from the live rosters on every run, so manual edits to that table are not durable; edit `roster_entries` instead. See `src/lib/lineup-lock.ts`.
+- **A finalized gameweek's lineup is corrected through `/corrections`, never by
+  hand-editing `gameweek_points`.** The page re-scores with `buildCorrection`
+  (`src/lib/gameweek-correction.ts`, which reuses `applyAutoSubs` /
+  `determineEffectiveCaptain`) and writes through `rpc_correct_gameweek_lineup`,
+  which refuses an unfinalized week, a stale total, or a squad that doesn't match
+  the recorded one, and logs the before/after. Remember `gameweek_points.is_captain`
+  is the *effective* captain after the vice-captain fallback — the designated
+  captain/vice per week aren't stored. For a gameweek still in progress, change
+  the live squad instead; the sync rebuilds it. The sync never overwrites a
+  correction, because a finalized week only has its `points`/`stat_breakdown`
+  refreshed.
 - Season rollover: full wipe in Settings → Danger Zone resets rosters, budgets, scores, and base prices. Does not touch usernames, passwords, or team names.
 
 ---

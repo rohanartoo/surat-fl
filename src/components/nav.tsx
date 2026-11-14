@@ -13,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
-import { LayoutDashboard, Gavel, Users, User, Settings, LogOut, ArrowLeftRight, Menu, Search, History } from "lucide-react"
+import { LayoutDashboard, Gavel, Users, User, Settings, LogOut, ArrowLeftRight, Menu, Search, History, PencilLine } from "lucide-react"
 import type { Role } from "@/types"
 
 const navItems: { href: string; label: string; icon: typeof LayoutDashboard; roles?: Role[] }[] = [
@@ -26,6 +26,7 @@ const navItems: { href: string; label: string; icon: typeof LayoutDashboard; rol
   // Standings merged into /dashboard ("Overview") — the two rendered the same
   // table, and the admin sync form moved with it.
   { href: "/loan-transfers", label: "Loan Transfers", icon: ArrowLeftRight, roles: ["admin", "auction_master"] },
+  { href: "/corrections", label: "Corrections", icon: PencilLine, roles: ["admin", "auction_master"] },
   { href: "/settings",  label: "Settings",  icon: Settings },
 ]
 
