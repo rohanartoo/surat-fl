@@ -279,11 +279,15 @@ function makeQueryChain(data: unknown) {
   const chain = Promise.resolve({ data }) as Promise<{ data: unknown }> & {
     eq: () => ReturnType<typeof makeQueryChain>
     not: () => ReturnType<typeof makeQueryChain>
-    range: () => ReturnType<typeof makeQueryChain>
+    order: () => ReturnType<typeof makeQueryChain>
+    // Honours the window like PostgREST does, and never returns more than 1000 rows.
+    range: (from: number, to: number) => ReturnType<typeof makeQueryChain>
   }
   chain.eq = () => makeQueryChain(data)
   chain.not = () => makeQueryChain(data)
-  chain.range = () => makeQueryChain(data)
+  chain.order = () => makeQueryChain(data)
+  chain.range = (from, to) =>
+    makeQueryChain(Array.isArray(data) ? data.slice(from, Math.min(to + 1, from + 1000)) : data)
   return chain
 }
 
@@ -307,6 +311,20 @@ const T2 = { id: "t2", display_name: "Team Two", short_name: "TWO", color: "#222
 const T3 = { id: "t3", display_name: "Team Three", short_name: "THR", color: "#333" }
 
 describe("getStandings", () => {
+  it("counts every row once the season has more than 1000 counted rows", async () => {
+    // 7 teams x 11 counted players x 14 gameweeks = 1078 rows — past the API cap.
+    // Team Three's last gameweek sits at the end, where a single query lost it.
+    const rows: { team_id: string; gameweek: number; points: number }[] = []
+    for (let i = 0; i < 700; i++) rows.push({ team_id: "t1", gameweek: 15, points: 0 })
+    for (let gw = 1; gw <= 14; gw++) {
+      for (const team of ["t1", "t2", "t3"]) for (let i = 0; i < 11; i++) rows.push({ team_id: team, gameweek: gw, points: 1 })
+    }
+    const result = await getStandings(makeSupabase([T1, T2, T3], rows))
+    const t3 = result.find(r => r.team_id === "t3")!
+    expect(t3.total_points).toBe(14 * 11)
+    expect(t3.by_gameweek[14]).toBe(11)
+  })
+
   it("sorts teams by total points descending", async () => {
     const rows = [
       { team_id: "t1", gameweek: 1, points: 40 },

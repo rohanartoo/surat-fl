@@ -481,15 +481,39 @@ export interface StandingRow {
   position_change: number
 }
 
+/**
+ * Every counted gameweek_points row, fetched a page at a time. The API caps any
+ * single response at `max_rows` (1000 on Supabase) no matter what `.range()`
+ * asks for, and counted rows are ~11 per team per gameweek — so once the season
+ * passed ~13 gameweeks a single query silently dropped the newest rows and a
+ * team's latest gameweek showed as just its penalty (Scouse Titans' GW13 read
+ * -4 instead of 46). Paging in steps at or under the cap, in a stable order,
+ * returns them all.
+ */
+const STANDINGS_PAGE = 1000
+
+async function fetchCountedPointRows(
+  supabase: SupabaseClient,
+): Promise<{ data: { team_id: string; gameweek: number; points: number }[] }> {
+  const rows: { team_id: string; gameweek: number; points: number }[] = []
+  for (let from = 0; ; from += STANDINGS_PAGE) {
+    const { data, error } = await supabase
+      .from("gameweek_points")
+      .select("team_id, gameweek, points")
+      .eq("counted", true)
+      .order("id")
+      .range(from, from + STANDINGS_PAGE - 1)
+    if (error) throw new Error(`getStandings: ${error.message}`)
+    rows.push(...(data ?? []))
+    if (!data || data.length < STANDINGS_PAGE) break
+  }
+  return { data: rows }
+}
+
 export async function getStandings(supabase: SupabaseClient): Promise<StandingRow[]> {
   const [{ data: teams }, { data: pointRows }, { data: penaltyRows }] = await Promise.all([
     supabase.from("teams").select("id, display_name, short_name, color"),
-    // Explicit .range() — without one, an unbounded select falls back to
-    // Supabase's default page size (commonly 1000), which a full season for
-    // even this 7-team league (7 * 15 * 38 ≈ 4,000 rows) can exceed, silently
-    // truncating standings partway through the season. 20,000 is comfortable
-    // headroom; a real cap would need explicit pagination, not a bigger number.
-    supabase.from("gameweek_points").select("team_id, gameweek, points").eq("counted", true).range(0, 19999),
+    fetchCountedPointRows(supabase),
     supabase.from("team_transfer_records").select("team_id, applied_gameweek").not("applied_gameweek", "is", null),
   ])
 
